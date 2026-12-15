@@ -15,6 +15,7 @@ Open any `.html` file directly in your browser — no build step, no install.
 | File | What it is |
 |---|---|
 | [index.html](index.html) | Goals tracker (Day Ring, Goal Ticker, To Do list) — the home page |
+| [hub.html](hub.html) | **Command Center** — all-in-one dashboard: diet/calories, micro & macronutrients (with best-food suggestions), supplements, uni timetable, study (focus timer, topic confidence), gym progress, mobility, finance & investments, plus an Insights coach that finds your weakest points over time and suggests dashboard changes. Opens with sample data you can clear |
 | [health.html](health.html) | Supplement / daily stack tracker |
 | [po-water.html](po-water.html) | Water intake tracker |
 | [finance.html](finance.html) | Finances |
