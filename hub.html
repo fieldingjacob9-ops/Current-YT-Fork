@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Command Center</title>
+<meta name="claude:search" content="A personal life dashboard in a rose frosted-glass style with a red icon sidebar. Track calories, macros and vitamins with best-food suggestions, supplements, a uni timetable and study timer, gym progress, mobility, and finance with an investment portfolio. An insights coach scores each area over time and flags weak spots.">
 <meta name="theme-color" content="#140d10">
 <script src="/api/config"></script>
 <style>
@@ -1539,6 +1540,9 @@ function holdingModal(h){
       if(isNew) S.fin.holdings.push({id:uid(),...o,price,prev:null}); else { if(o.sym!==(h.sym||'')||o.ticker!==h.ticker){ h.live=false; h.err=null; h.prev=null; } Object.assign(h,o,{price}); }
       snapToday(); setTimeout(()=>refreshPrices(),50); });
 }
+function askConfirm(msg,fn){
+  modal('Are you sure?',esc(msg),'',()=>{ setTimeout(()=>{ fn(); commit(); },0); },{save:'Yes, continue'});
+}
 function closeModal(){ $('#modalRoot').innerHTML=''; }
 function classModal(c){
   const isNew=!c; c=c||{module:modules()[0]||'',kind:'Lecture',day:Math.min(4,dow(today())),start:'09:00',end:'10:00',loc:''};
@@ -1619,7 +1623,7 @@ const ACT = {
   addSuppModal:()=>modal('Add supplement','Pick a preset (fills in the nutrients it adds) or make your own.',`${sel('Preset','preset',[['','Custom…']].concat(SUPP_PRESETS.filter(p=>!S.supps.some(s=>s.name===p.name)).map(p=>[p.name,p.name+' — '+p.dose])),'',true)}
     ${fld('Name (custom only)','name','','text','placeholder="e.g. Ashwagandha"')}${fld('Dose','dose','','text','placeholder="e.g. 600 mg"')}${sel('When','time',[['AM','Morning'],['PM','Evening']],'AM')}`,
     f=>{ if(f.preset){ const p=SUPP_PRESETS.find(x=>x.name===f.preset); S.supps.push({id:uid(),name:p.name,dose:f.dose||p.dose,time:f.time||p.time,nut:{...p.nut},note:p.note}); } else { if(!f.name.trim()){ toast('Give it a name'); return false; } S.supps.push({id:uid(),name:f.name.trim(),dose:f.dose,time:f.time,nut:{},note:''}); } }),
-  delSupp:id=>{ if(!confirm('Remove this supplement?')) return; S.supps=S.supps.filter(s=>s.id!==id); commit(); },
+  delSupp:id=>askConfirm('Remove this supplement?',()=>{ S.supps=S.supps.filter(s=>s.id!==id); commit(); }),
   // timetable
   addClass:()=>classModal(), editClass:id=>classModal(S.classes.find(c=>c.id===id)),
   delClass:id=>{ S.classes=S.classes.filter(c=>c.id!==id); closeModal(); commit(); },
@@ -1658,11 +1662,11 @@ const ACT = {
     f=>{ const diff=+f.bal-cashAt(today()); if(Math.abs(diff)>=.01) S.fin.tx.push({id:uid(),date:today(),desc:'Balance adjustment',cat:diff>0?'Other income':'Other',amt:+diff.toFixed(2)}); snapToday(); }),
   addHolding:()=>holdingModal(), editHolding:id=>holdingModal(S.fin.holdings.find(h=>h.id===id)),
   refreshPrices:()=>refreshPrices(true),
-  delHolding:id=>{ if(!confirm('Remove this holding?')) return; S.fin.holdings=S.fin.holdings.filter(h=>h.id!==id); snapToday(); commit(); },
+  delHolding:id=>askConfirm('Remove this holding?',()=>{ S.fin.holdings=S.fin.holdings.filter(h=>h.id!==id); snapToday(); commit(); }),
   // data
-  clearSample:()=>{ if(!confirm('Clear all sample data and start fresh? Your settings will be kept.')) return; const keep=S.settings; S=blankState(); S.settings={...S.settings,...keep,startCash:0,dismissed:[],hidden:[]}; snapToday(); closeModal(); commit(); toast('Fresh start — open Settings to set your targets'); },
-  loadSample:()=>{ if(!confirm('Replace everything with sample data?')) return; S=sampleState(); closeModal(); commit(); },
-  resetAll:()=>{ if(!confirm('Erase ALL dashboard data? This cannot be undone.')) return; S=blankState(); closeModal(); commit(); },
+  clearSample:()=>askConfirm('Clear all sample data and start fresh? Your settings will be kept.',()=>{ const keep=S.settings; S=blankState(); S.settings={...S.settings,...keep,startCash:0,dismissed:[],hidden:[]}; snapToday(); closeModal(); commit(); toast('Fresh start — open Settings to set your targets'); }),
+  loadSample:()=>askConfirm('Replace everything with sample data?',()=>{ S=sampleState(); closeModal(); commit(); }),
+  resetAll:()=>askConfirm('Erase ALL dashboard data? This cannot be undone.',()=>{ S=blankState(); closeModal(); commit(); }),
   exportData:()=>{ const b=new Blob([JSON.stringify(S,null,1)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='command-center-'+today()+'.json'; a.click(); },
   importData:()=>{ const i=document.createElement('input'); i.type='file'; i.accept='.json,application/json'; i.onchange=()=>{ const r=new FileReader(); r.onload=()=>{ try{ S=deepMerge(blankState(),JSON.parse(r.result)); closeModal(); commit(); toast('Imported'); }catch(e){ toast('That file isn’t a valid backup'); } }; r.readAsText(i.files[0]); }; i.click(); },
 };
