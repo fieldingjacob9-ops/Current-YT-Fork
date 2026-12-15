@@ -286,6 +286,29 @@ svg.chart{width:100%;height:auto;display:block;overflow:visible}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);z-index:120;background:#1a0f13;color:#fff;padding:10px 16px;border-radius:12px;font-size:12.5px;font-weight:600;opacity:0;transition:all .25s;box-shadow:0 10px 30px rgba(0,0,0,.4);pointer-events:none}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
+/* portfolio */
+.port{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px 20px;align-items:end;margin-bottom:14px;padding:18px 20px 0;overflow:hidden}
+.port .pl{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:8px}
+.port .big{font-size:40px;font-weight:760;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1.05;margin-top:4px}
+.port .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.port .side{text-align:right;font-size:11.5px;color:var(--faint);display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.ret{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-weight:700;font-size:13px;font-variant-numeric:tabular-nums}
+.ret small{font-weight:600;opacity:.8;font-size:11.5px}
+.ret.up{background:rgba(34,197,94,.18);color:#86efac}.ret.dn{background:rgba(255,59,71,.22);color:#fda4af}.ret.flat{background:rgba(255,255,255,.1);color:var(--muted)}
+.ret.sm{padding:3px 9px;font-size:12px}
+.live{width:8px;height:8px;border-radius:50%;background:var(--faint);display:inline-block;flex-shrink:0}
+.live.on{background:var(--green);box-shadow:0 0 8px rgba(74,222,128,.8);animation:livep 1.8s ease-in-out infinite}
+.live.err{background:var(--amber)}
+@keyframes livep{50%{opacity:.4}}
+.tape{grid-column:1/-1;margin:4px -20px 0;border-top:1px solid var(--line);background:rgba(0,0,0,.22);overflow:hidden;white-space:nowrap;position:relative;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
+.tape .run{display:inline-flex;gap:28px;padding:10px 0;animation:tape var(--dur,40s) linear infinite;padding-left:28px}
+.tape:hover .run{animation-play-state:paused}
+.tape .ti{display:inline-flex;gap:8px;align-items:baseline;font-size:12.5px;font-variant-numeric:tabular-nums}
+.tape .ti b{font-weight:750}
+@keyframes tape{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.tbl tfoot td{font-weight:700;border-top:1px solid var(--line-2);border-bottom:0}
+.sym{font-size:10.5px;color:var(--faint);font-family:var(--mono)}
 .menu{position:absolute;right:0;top:calc(100% + 6px);min-width:220px;background:#1f1115;border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:6px;z-index:60;box-shadow:0 18px 40px rgba(0,0,0,.5)}
 .menu a{display:flex;gap:8px;align-items:center;padding:8px 10px;border-radius:9px;font-size:12.5px;text-decoration:none}
 .menu a:hover{background:rgba(255,255,255,.08)}
@@ -310,7 +333,9 @@ svg.chart{width:100%;height:auto;display:block;overflow:visible}
   .hero h2{font-size:25px}
   .score-grid{grid-template-columns:repeat(2,1fr)}
 }
+@media (max-width:860px){.port{grid-template-columns:1fr}.port .side{align-items:flex-start;text-align:left}.port .big{font-size:32px}}
 @media (max-width:520px){
+  #portPill{display:none!important}
   .g4,.g3{grid-template-columns:minmax(0,1fr)}
   .appbar .upd{display:none}
 }
@@ -335,6 +360,7 @@ svg.chart{width:100%;height:auto;display:block;overflow:visible}
       <a href="cutting.html">Cutting tracker</a>
     </div>
   </div>
+  <a class="pill-btn hidden" id="portPill" href="#finance"></a>
   <button class="pill-btn red" data-act="quickLog">＋ Quick log</button>
 </header>
 
@@ -671,6 +697,61 @@ function spendByCat(txs){ const o={}; for(const t of txs) if(t.amt<0&&t.cat!==TR
 function snapToday(){ const k=today(); S.fin.snaps[k]={cash:cashAt(k),inv:investValue()}; }
 
 /* =====================================================================
+   Live prices (via /api/quotes on Vercel → Yahoo Finance)
+   ===================================================================== */
+const CUR_CODE={'£':'GBP','$':'USD','€':'EUR','A$':'AUD','C$':'CAD','CHF ':'CHF','¥':'JPY'};
+const KNOWN_SYM={VWRL:'VWRL.L',VWRP:'VWRP.L',VUAG:'VUAG.L',VUSA:'VUSA.L',VFEM:'VFEM.L',VHVG:'VHVG.L',VEVE:'VEVE.L',VMID:'VMID.L',VUKE:'VUKE.L',ISF:'ISF.L',SWDA:'SWDA.L',CSP1:'CSP1.L',EQQQ:'EQQQ.L',CNDX:'CNDX.L',SGLN:'SGLN.L',BTC:'BTC-USD',ETH:'ETH-USD',SOL:'SOL-USD',XRP:'XRP-USD',ADA:'ADA-USD',DOGE:'DOGE-USD'};
+const liveSym = h => (h.sym||'').trim().toUpperCase() || KNOWN_SYM[h.ticker] || (h.type==='Crypto'? h.ticker+'-USD' : h.ticker);
+const LIVE={status:'idle',msg:'',busy:false,last:0};
+function portStats(){
+  const hs=S.fin.holdings, val=investValue(), cost=investCost();
+  const withPrev=hs.filter(h=>h.prev>0), prevVal=sum(withPrev.map(h=>h.shares*h.prev)), dayChg=sum(withPrev.map(h=>h.shares*(h.price-h.prev)));
+  return {val,cost,pl:val-cost,plPct:cost?(val/cost-1)*100:0,dayChg,dayPct:prevVal?dayChg/prevVal*100:null};
+}
+const retCls = v => v>0.005?'up':v<-0.005?'dn':'flat';
+const arrow = v => v>0.005?'▲':v<-0.005?'▼':'■';
+const pctTxt = v => (v>0?'+':'')+v.toFixed(2)+'%';
+function isEditing(){ const a=document.activeElement; return !!$('#mForm') || (a && /INPUT|SELECT|TEXTAREA/.test(a.tagName) && a.closest('#page') && a.type!=='checkbox'); }
+async function refreshPrices(manual=false){
+  if(!S.fin.holdings.length || LIVE.busy) return;
+  if(location.protocol==='file:'){ LIVE.status='off'; LIVE.msg='Live prices run on your deployed (Vercel) site. Opened as a local file, prices stay manual.'; if(manual) toast(LIVE.msg); paintLive(); return; }
+  LIVE.busy=true; paintLive();
+  try{
+    const syms=[...new Set(S.fin.holdings.map(liveSym))];
+    const r=await fetch('/api/quotes?symbols='+encodeURIComponent(syms.join(','))+'&currency='+(CUR_CODE[S.settings.currency]||'USD'),{cache:'no-store'});
+    if(!r.ok) throw new Error(r.status===404?'price function not deployed yet':'HTTP '+r.status);
+    const j=await r.json(); let ok=0; const bad=[];
+    for(const h of S.fin.holdings){ const q=(j.quotes||{})[liveSym(h)];
+      if(q && q.price!=null){ h.price=+q.price.toFixed(6); h.prev=q.prev!=null?+q.prev.toFixed(6):null; h.qAt=q.time; h.mkt=q.marketState||null; h.live=true; h.err=null; ok++; }
+      else { h.live=false; h.err=(q&&q.error)||'No quote'; bad.push(h.ticker); } }
+    if(ok){ S.fin.pricesUpdated=today(); S.fin.quoteAt=Date.now(); snapToday(); }
+    LIVE.status = !bad.length?'ok':ok?'partial':'error';
+    LIVE.msg = bad.length? `No live price for ${bad.join(', ')} — check its symbol with Edit.` : '';
+    LIVE.last=Date.now(); save();
+    if(manual) toast(bad.length?LIVE.msg:'Prices updated');
+  }catch(e){ LIVE.status='error'; LIVE.msg='Couldn’t reach the price service ('+e.message+'). Showing last known prices.'; if(manual) toast(LIVE.msg); }
+  LIVE.busy=false;
+  if((UI.page==='finance'||UI.page==='home') && !isEditing()) render(); else paintLive();
+}
+function paintLive(){
+  const pill=$('#portPill'); if(!pill) return;
+  if(!S.fin.holdings.length){ pill.classList.add('hidden'); return; }
+  const p=portStats(); pill.classList.remove('hidden');
+  pill.innerHTML=`<span class="live ${LIVE.status==='ok'||LIVE.status==='partial'?'on':LIVE.status==='error'?'err':''}"></span>${money(p.val)} <span style="color:${p.plPct>=0?'#86efac':'#fda4af'}">${arrow(p.plPct)} ${Math.abs(p.plPct).toFixed(1)}%</span>`;
+  pill.title=`Portfolio · ${pctTxt(p.plPct)} since buy-in${p.dayPct!=null?' · '+pctTxt(p.dayPct)+' today':''}`;
+  const st=$('#liveStatus'); if(st) st.innerHTML=liveStatusHTML();
+}
+function liveStatusHTML(){
+  const t=S.fin.quoteAt?new Date(S.fin.quoteAt):null;
+  const when=t?(t.toDateString()===new Date().toDateString()?t.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'}):niceDate(dkey(t))):'never';
+  const dot=LIVE.busy?'on':LIVE.status==='ok'||LIVE.status==='partial'?'on':LIVE.status==='error'?'err':'';
+  const lbl=LIVE.busy?'Updating…':LIVE.status==='ok'?'Live':LIVE.status==='partial'?'Live (some missing)':LIVE.status==='off'?'Manual prices':LIVE.status==='error'?'Offline':'Live';
+  return `<span style="display:inline-flex;gap:6px;align-items:center"><span class="live ${dot}"></span><b style="color:var(--text)">${lbl}</b> · updated ${esc(when)}</span>${LIVE.msg?`<span style="color:#fcd34d;max-width:320px">${esc(LIVE.msg)}</span>`:''}`;
+}
+setInterval(()=>{ if(!S||!S.fin.holdings.length||document.visibilityState!=='visible'||location.protocol==='file:') return; const gap=UI.page==='finance'?60e3:300e3; if(Date.now()-LIVE.last>=gap) refreshPrices(); },15e3);
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible' && S && Date.now()-LIVE.last>60e3) refreshPrices(); });
+
+/* =====================================================================
    Charts (inline SVG)
    ===================================================================== */
 let gradN=0;
@@ -825,11 +906,11 @@ function sampleState(){
   tx(33,'Textbook — Organic Chemistry','Uni',-45);
   st.fin.budgets={Rent:520,Groceries:200,'Eating out':70,Transport:50,Subscriptions:40,Entertainment:60,Shopping:60,Uni:30};
   st.fin.holdings=[
-    {id:uid(),ticker:'VWRL',name:'Vanguard FTSE All-World',type:'ETF',shares:14,cost:102.4,price:118.6},
-    {id:uid(),ticker:'VUAG',name:'Vanguard S&P 500 (Acc)',type:'ETF',shares:9,cost:86.1,price:101.3},
-    {id:uid(),ticker:'NVDA',name:'NVIDIA',type:'Stock',shares:6,cost:98,price:141.2},
-    {id:uid(),ticker:'AAPL',name:'Apple',type:'Stock',shares:3,cost:162,price:188.5},
-    {id:uid(),ticker:'BTC',name:'Bitcoin',type:'Crypto',shares:0.012,cost:52000,price:71500},
+    {id:uid(),ticker:'VWRL',sym:'VWRL.L',name:'Vanguard FTSE All-World',type:'ETF',shares:14,cost:102.4,price:118.6,prev:118.1},
+    {id:uid(),ticker:'VUAG',sym:'VUAG.L',name:'Vanguard S&P 500 (Acc)',type:'ETF',shares:9,cost:86.1,price:101.3,prev:100.6},
+    {id:uid(),ticker:'NVDA',sym:'NVDA',name:'NVIDIA',type:'Stock',shares:6,cost:98,price:141.2,prev:143.9},
+    {id:uid(),ticker:'AAPL',sym:'AAPL',name:'Apple',type:'Stock',shares:3,cost:162,price:188.5,prev:187.2},
+    {id:uid(),ticker:'BTC',sym:'BTC-USD',name:'Bitcoin',type:'Crypto',shares:0.012,cost:52000,price:71500,prev:70240},
   ];
   st.fin.pricesUpdated=addDays(T,-3);
   const S0=S; S=st; const iv=investValue();
@@ -1348,10 +1429,25 @@ function renderFinance(){
   const pal=['#ff5a63','#fbbf24','#4ade80','#7dd3fc','#c4b5fd','#f472b6','#fb923c','#a3e635'];
   const alloc=`<div class="card"><div class="card-h"><div><h3>Allocation</h3><div class="desc">${hs.length} holdings</div></div></div>${hs.length?`<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><div style="position:relative">${donut(hs.map((h,i)=>({v:h.shares*h.price,c:pal[i%pal.length],l:h.ticker})),150,22)}<div style="position:absolute;inset:0;display:grid;place-items:center;text-align:center"><div><b style="font-size:16px">${money(iv)}</b><div class="faint" style="font-size:10.5px">invested</div></div></div></div>
     <div style="flex:1;min-width:140px">${hs.map((h,i)=>`<div style="display:flex;justify-content:space-between;font-size:12px;margin:5px 0"><span><i style="display:inline-block;width:9px;height:9px;border-radius:3px;background:${pal[i%pal.length]};margin-right:6px"></i>${esc(h.ticker)} <span class="faint">${esc(h.type)}</span></span><span class="mono">${(h.shares*h.price/iv*100).toFixed(1)}%</span></div>`).join('')}</div></div>`:'<div class="empty">Add your first holding below.</div>'}</div>`;
-  const hold=`<div class="card"><div class="card-h"><div><h3>Holdings</h3><div class="desc">Prices are entered manually (no live feed) · last updated ${S.fin.pricesUpdated?esc(niceDate(S.fin.pricesUpdated)):'never'}. Edit a price and press Enter.</div></div><div class="sp"></div><button class="btn sm red" data-act="addHolding">${ic('plus')} Add holding</button></div>
-    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Ticker</th><th>Name</th><th class="num">Qty</th><th class="num">Avg cost</th><th class="num">Price</th><th class="num">Value</th><th class="num">P/L</th><th></th></tr></thead><tbody>
-    ${hs.map(h=>{ const v=h.shares*h.price, pl=v-h.shares*h.cost; return `<tr><td><b>${esc(h.ticker)}</b></td><td class="faint">${esc(h.name)}</td><td class="num">${Number(h.shares).toLocaleString(undefined,{maximumFractionDigits:6})}</td><td class="num">${money(h.cost,2)}</td><td class="num"><input class="inline-in" type="number" step="0.01" value="${h.price}" data-change="price" data-arg="${h.id}"></td><td class="num">${money(v)}</td><td class="num ${pl>=0?'pos':'neg'}">${pl>=0?'+':''}${money(pl)} (${((h.price/h.cost-1)*100).toFixed(1)}%)</td><td><button class="x" data-act="delHolding" data-arg="${h.id}">✕</button></td></tr>`; }).join('')}</tbody></table></div></div>`;
-  return pageTitle('Finance & investing','Cash flow, budgets and your portfolio in one place.')+kpis+`<div class="grid g-21 mt">${nwc}${bud}</div><div class="grid g-21 mt">${txc}${alloc}</div><div class="mt">${hold}</div><div class="mt">${coachCard('finance','Money coach')}</div>`;
+  const P=portStats(), pdp=d=>d<1?6:d<10?3:2;
+  const hold=`<div class="card"><div class="card-h"><div><h3>Holdings</h3><div class="desc">Return % is measured from your average buy price. Prices refresh automatically on your live site; you can still type one in to override it until the next refresh.</div></div><div class="sp"></div><button class="btn sm" data-act="refreshPrices">↻ Refresh</button><button class="btn sm red" data-act="addHolding">${ic('plus')} Add holding</button></div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Holding</th><th class="num">Qty</th><th class="num">Avg buy</th><th class="num">Price</th><th class="num">Today</th><th class="num">Value</th><th class="num">P/L</th><th class="num">Return</th><th></th></tr></thead><tbody>
+    ${hs.map(h=>{ const v=h.shares*h.price, pl=v-h.shares*h.cost, rp=h.cost?(h.price/h.cost-1)*100:0, dp=h.prev>0?(h.price/h.prev-1)*100:null; return `<tr><td><div style="display:flex;gap:8px;align-items:center"><span class="live ${h.live?'on':h.err?'err':''}" title="${esc(h.live?'Live price':h.err||'Manual price')}"></span><div><b>${esc(h.ticker)}</b> <span class="faint" style="font-size:11.5px">${esc(h.name)}</span><div class="sym">${esc(liveSym(h))}${h.err?` · <span style="color:#fcd34d">${esc(h.err)}</span>`:''}</div></div></div></td>
+      <td class="num">${Number(h.shares).toLocaleString(undefined,{maximumFractionDigits:6})}</td><td class="num">${money(h.cost,pdp(h.cost))}</td>
+      <td class="num"><input class="inline-in" type="number" step="any" value="${+(+h.price).toFixed(pdp(h.price))}" data-change="price" data-arg="${h.id}"></td>
+      <td class="num ${dp==null?'faint':dp>=0?'pos':'neg'}">${dp==null?'—':pctTxt(dp)}</td><td class="num">${money(v)}</td>
+      <td class="num ${pl>=0?'pos':'neg'}">${pl>=0?'+':''}${money(pl)}</td><td class="num"><span class="ret sm ${retCls(rp)}">${arrow(rp)} ${pctTxt(rp)}</span></td>
+      <td style="white-space:nowrap"><button class="x" title="Edit" data-act="editHolding" data-arg="${h.id}">✎</button><button class="x" data-act="delHolding" data-arg="${h.id}">✕</button></td></tr>`; }).join('')}</tbody>
+    ${hs.length?`<tfoot><tr><td>Total</td><td></td><td class="num faint">${money(P.cost)}</td><td></td><td class="num ${P.dayPct==null?'':P.dayPct>=0?'pos':'neg'}">${P.dayPct==null?'—':pctTxt(P.dayPct)}</td><td class="num">${money(P.val)}</td><td class="num ${P.pl>=0?'pos':'neg'}">${P.pl>=0?'+':''}${money(P.pl)}</td><td class="num"><span class="ret sm ${retCls(P.plPct)}">${arrow(P.plPct)} ${pctTxt(P.plPct)}</span></td><td></td></tr></tfoot>`:''}</table></div></div>`;
+  const tapeItems=hs.map(h=>{ const rp=h.cost?(h.price/h.cost-1)*100:0, dp=h.prev>0?(h.price/h.prev-1)*100:null; return `<span class="ti"><b>${esc(h.ticker)}</b><span>${money(h.price,pdp(h.price))}</span><span class="${dp==null?'faint':dp>=0?'pos':'neg'}">${dp==null?'':arrow(dp)+' '+Math.abs(dp).toFixed(2)+'% today'}</span><span class="faint">·</span><span class="${rp>=0?'pos':'neg'}">${pctTxt(rp)} since buy</span></span>`; }).join('');
+  const port = hs.length ? `<div class="card port">
+    <div><div class="pl">Portfolio value</div><div class="big">${money(P.val,2)}</div>
+      <div class="chips"><span class="ret ${retCls(P.plPct)}">${arrow(P.plPct)} ${pctTxt(P.plPct)} <small>${P.pl>=0?'+':'−'}${money(Math.abs(P.pl),2).replace('−','')} overall</small></span>
+      ${P.dayPct!=null?`<span class="ret ${retCls(P.dayPct)}">${arrow(P.dayPct)} ${pctTxt(P.dayPct)} <small>${P.dayChg>=0?'+':'−'}${money(Math.abs(P.dayChg),2).replace('−','')} today</small></span>`:''}
+      <span class="ret flat">Invested ${money(P.cost)}</span></div></div>
+    <div class="side"><div id="liveStatus" style="display:flex;flex-direction:column;gap:4px;align-items:inherit">${liveStatusHTML()}</div><button class="btn sm" data-act="refreshPrices">↻ Refresh prices</button></div>
+    <div class="tape"><div class="run" style="--dur:${Math.max(20,hs.length*8)}s">${tapeItems}${tapeItems}</div></div></div>` : '';
+  return pageTitle('Finance & investing','Cash flow, budgets and your portfolio in one place.')+port+kpis+`<div class="grid g-21 mt">${nwc}${bud}</div><div class="grid g-21 mt">${txc}${alloc}</div><div class="mt">${hold}</div><div class="mt">${coachCard('finance','Money coach')}</div>`;
 }
 
 /* ---------------- INSIGHTS ---------------- */
@@ -1396,12 +1492,13 @@ function renderHead(){
   $('#greetSub').textContent = `${DAYS_LONG[dow(k)]}, ${d.getDate()} ${MONTHS[d.getMonth()]} · ${tc} class${tc===1?'':'es'} today${up?` · ${up.module} ${up.kind} in ${daysUntil(up.due)} day${daysUntil(up.due)===1?'':'s'}`:''}`;
   $('#banner').innerHTML = S.meta.sample ? `<div class="banner"><span>👋 You’re looking at <b>sample data</b> so you can see how everything works. Explore, then clear it and start logging your own.</span><span style="flex:1"></span><button class="pill-btn light" data-act="settings">Set my name & targets</button><button class="pill-btn red" data-act="clearSample">Clear sample data</button></div>` : '';
 }
+function updTextAndPill(){ updText(); paintLive(); }
 function updText(){ const s=Math.round((Date.now()-(S.meta.saved||Date.now()))/1000); $('#updText').textContent = s<60?'Updated now':s<3600?`Updated ${Math.round(s/60)} min ago`:`Updated ${Math.round(s/3600)} h ago`; }
 const RENDER={home:renderHome,diet:renderDiet,nutrients:renderNutrients,supps:renderSupps,timetable:renderTimetable,study:renderStudy,gym:renderGym,mobility:renderMobility,finance:renderFinance,insights:renderInsights};
 function render(){
   const h=(location.hash||'#home').slice(1).split('?')[0];
   UI.page = RENDER[h] ? h : 'home';
-  renderRail(); renderHead(); updText();
+  renderRail(); renderHead(); updText(); paintLive();
   try{ $('#page').innerHTML = RENDER[UI.page](); }
   catch(e){ console.error(e); $('#page').innerHTML=`<div class="card"><b>Something went wrong rendering this page.</b><div class="muted mono" style="font-size:12px;margin-top:6px">${esc(e.message)}</div></div>`; }
   if(UI.page==='diet') bindFoodPreview();
@@ -1428,6 +1525,19 @@ function modal(title,desc,body,onSave,{save='Save',extra='',noSave=false}={}){
   $('#mBg').addEventListener('mousedown',e=>{ if(e.target.id==='mBg') closeModal(); });
   $('#mForm').addEventListener('submit',e=>{ e.preventDefault(); const fd=Object.fromEntries(new FormData(e.target)); $$('#mForm input[type=checkbox]').forEach(c=>fd[c.name]=c.checked); if(onSave && onSave(fd)!==false){ closeModal(); commit(); } });
   const first=$('#mForm .in'); if(first) setTimeout(()=>first.focus(),30);
+}
+function holdingModal(h){
+  const isNew=!h; h=h||{ticker:'',sym:'',name:'',type:'ETF',shares:'',cost:'',price:''}; const cur=S.settings.currency.trim();
+  modal(isNew?'Add holding':'Edit '+esc(h.ticker),`Amounts are in your display currency (${esc(cur)}). Average buy price is what your % return is measured from.`,
+    `${fld('Ticker','ticker',h.ticker,'text','required placeholder="e.g. VWRL"')}${sel('Type','type',['ETF','Stock','Crypto','Fund','Bond','Other'],h.type)}
+    ${fld('Name','name',h.name,'text','placeholder="optional"',true)}
+    ${fld('Quantity','shares',h.shares,'number','step="any" required')}${fld('Average buy price (per unit)','cost',h.cost,'number','step="any" required')}
+    ${fld('Live price symbol','sym',h.sym||'','text','placeholder="blank = auto"')}${fld('Current price (optional)','price',h.price,'number','step="any"')}
+    <div class="full faint" style="font-size:11.5px;line-height:1.5">Symbols use Yahoo Finance format — US: <span class="mono">AAPL</span> · London: <span class="mono">VWRL.L</span> · Germany: <span class="mono">SAP.DE</span> · Crypto: <span class="mono">BTC-USD</span>. Leave blank and it’s guessed from the ticker. Prices are converted to ${esc(cur)} automatically.</div>`,
+    f=>{ const o={ticker:f.ticker.trim().toUpperCase(),sym:f.sym.trim().toUpperCase(),name:f.name.trim(),type:f.type,shares:+f.shares,cost:+f.cost};
+      const price=+f.price||(isNew?+f.cost:h.price);
+      if(isNew) S.fin.holdings.push({id:uid(),...o,price,prev:null}); else { if(o.sym!==(h.sym||'')||o.ticker!==h.ticker){ h.live=false; h.err=null; h.prev=null; } Object.assign(h,o,{price}); }
+      snapToday(); setTimeout(()=>refreshPrices(),50); });
 }
 function closeModal(){ $('#modalRoot').innerHTML=''; }
 function classModal(c){
@@ -1546,8 +1656,8 @@ const ACT = {
     f=>{ const b={}; FIN_CATS.forEach(c=>{ const v=+f['b_'+c]; if(v>0) b[c]=v; }); S.fin.budgets=b; }),
   editCash:()=>modal('Set current cash balance','Enter what your accounts hold right now. An adjustment transaction is added so history stays correct.',fld('Current balance','bal',cashAt(today()).toFixed(2),'number','step="0.01"',true),
     f=>{ const diff=+f.bal-cashAt(today()); if(Math.abs(diff)>=.01) S.fin.tx.push({id:uid(),date:today(),desc:'Balance adjustment',cat:diff>0?'Other income':'Other',amt:+diff.toFixed(2)}); snapToday(); }),
-  addHolding:()=>modal('Add holding','Prices are in your display currency. Update them whenever you check your broker.',`${fld('Ticker','ticker','','text','required placeholder="e.g. VWRL"')}${sel('Type','type',['ETF','Stock','Crypto','Fund','Bond','Other'],'ETF')}${fld('Name','name','','text','',true)}${fld('Quantity','shares','','number','step="any" required')}${fld('Average cost','cost','','number','step="any" required')}${fld('Current price','price','','number','step="any" required',true)}`,
-    f=>{ S.fin.holdings.push({id:uid(),ticker:f.ticker.trim().toUpperCase(),name:f.name.trim(),type:f.type,shares:+f.shares,cost:+f.cost,price:+f.price}); S.fin.pricesUpdated=today(); snapToday(); }),
+  addHolding:()=>holdingModal(), editHolding:id=>holdingModal(S.fin.holdings.find(h=>h.id===id)),
+  refreshPrices:()=>refreshPrices(true),
   delHolding:id=>{ if(!confirm('Remove this holding?')) return; S.fin.holdings=S.fin.holdings.filter(h=>h.id!==id); snapToday(); commit(); },
   // data
   clearSample:()=>{ if(!confirm('Clear all sample data and start fresh? Your settings will be kept.')) return; const keep=S.settings; S=blankState(); S.settings={...S.settings,...keep,startCash:0,dismissed:[],hidden:[]}; snapToday(); closeModal(); commit(); toast('Fresh start — open Settings to set your targets'); },
@@ -1560,7 +1670,7 @@ const CHANGE = {
   timerMod:el=>{ const t=getTimer(); t.mod=el.value; setTimer(t); },
   gymEx:el=>{ UI.gymEx=el.value; render(); },
   gymDate:el=>{ UI.gymDate=el.value===today()?null:el.value; render(); },
-  price:el=>{ const h=S.fin.holdings.find(x=>x.id===el.dataset.arg); h.price=+el.value||0; S.fin.pricesUpdated=today(); snapToday(); commit(); },
+  price:el=>{ const h=S.fin.holdings.find(x=>x.id===el.dataset.arg); h.price=+el.value||0; h.live=false; S.fin.pricesUpdated=today(); snapToday(); commit(); },
 };
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]');
@@ -1597,8 +1707,9 @@ window.addEventListener('hashchange',render);
 render();
 // Cloud sync only when YOUR Supabase is configured via Vercel env vars (see SETUP.md).
 if(window.DASH_SUPABASE_URL && window.DASH_SUPABASE_KEY && window.initCloudSync && window.supabase){
-  window.initCloudSync({appKey:'hub',syncedKeys:[KEY],onApplied:()=>{ load(); _anKey=''; render(); }});
+  window.initCloudSync({appKey:'hub',syncedKeys:[KEY],onApplied:()=>{ load(); _anKey=''; if(!isEditing()) render(); }});
 }
+if(S.fin.holdings.length) refreshPrices();
 </script>
 </body>
 </html>
