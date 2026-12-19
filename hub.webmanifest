@@ -1,0 +1,24 @@
+{
+  "name": "Command Center",
+  "short_name": "Command",
+  "description": "Diet, nutrients, supplements, uni timetable, study, gym, mobility and finance in one dashboard.",
+  "id": "/hub.html",
+  "start_url": "/hub.html",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#140d10",
+  "theme_color": "#140d10",
+  "icons": [
+    { "src": "/icons/hub-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/hub-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/hub-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/hub.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "shortcuts": [
+    { "name": "Log food", "url": "/hub.html#diet", "icons": [{ "src": "/icons/hub-192.png", "sizes": "192x192" }] },
+    { "name": "Log gym sets", "url": "/hub.html#gym", "icons": [{ "src": "/icons/hub-192.png", "sizes": "192x192" }] },
+    { "name": "Study timer", "url": "/hub.html#study", "icons": [{ "src": "/icons/hub-192.png", "sizes": "192x192" }] },
+    { "name": "Portfolio", "url": "/hub.html#finance", "icons": [{ "src": "/icons/hub-192.png", "sizes": "192x192" }] }
+  ]
+}

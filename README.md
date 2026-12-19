@@ -29,6 +29,16 @@ Each app stores its own state in browser `localStorage`. No accounts, no server.
 
 [BUILD_DASHBOARD.md](BUILD_DASHBOARD.md) is the prompt I gave Claude to generate `index.html` — paste it into Claude if you want to rebuild that page yourself.
 
+## Install the Command Center as a phone app
+
+Open `hub.html` on your live (https) site:
+
+- **iPhone:** in **Safari**, tap Share → **Add to Home Screen** (the page's **⬇ Install app** button shows these steps). Chrome on iPhone can't install apps.
+- **Android:** Chrome → ⋮ → **Install app**, or tap **⬇ Install app** at the top of the page.
+- **Desktop Chrome / Edge:** the install icon at the right end of the address bar.
+
+It opens full-screen as "Command", works offline, and long-pressing the icon on Android gives shortcuts to Food, Gym, Study and Portfolio.
+
 ## Install the cutting tracker as an app
 
 Open `cutting.html` on your live site (it has to be https, not a local file):

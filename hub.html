@@ -6,6 +6,13 @@
 <title>Command Center</title>
 <meta name="claude:search" content="A personal life dashboard in a rose frosted-glass style with a red icon sidebar. Track calories, macros and vitamins with best-food suggestions, supplements, a uni timetable and study timer, gym progress, mobility, and finance with an investment portfolio. An insights coach scores each area over time and flags weak spots.">
 <meta name="theme-color" content="#140d10">
+<link rel="manifest" href="hub.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icons/hub.svg">
+<link rel="apple-touch-icon" href="icons/hub-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Command">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <script src="/api/config"></script>
 <style>
 :root{
@@ -310,6 +317,7 @@ svg.chart{width:100%;height:auto;display:block;overflow:visible}
 @keyframes tape{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 .tbl tfoot td{font-weight:700;border-top:1px solid var(--line-2);border-bottom:0}
 .sym{font-size:10.5px;color:var(--faint);font-family:var(--mono)}
+@media (display-mode:standalone){.stage{padding-top:10px}}
 .menu{position:absolute;right:0;top:calc(100% + 6px);min-width:220px;background:#1f1115;border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:6px;z-index:60;box-shadow:0 18px 40px rgba(0,0,0,.5)}
 .menu a{display:flex;gap:8px;align-items:center;padding:8px 10px;border-radius:9px;font-size:12.5px;text-decoration:none}
 .menu a:hover{background:rgba(255,255,255,.08)}
@@ -328,7 +336,9 @@ svg.chart{width:100%;height:auto;display:block;overflow:visible}
   .g2,.g-hero,.g-21,.g-12{grid-template-columns:minmax(0,1fr)}
   .span2{grid-column:auto}
   .hero h2,.hero .meta{max-width:100%}
-  .hero .ringwrap{position:static;transform:none;margin-top:14px;width:max-content}
+  .hero .ringwrap{top:14px;right:14px;transform:scale(.6);transform-origin:top right}
+  .hero h2{max-width:calc(100% - 78px)!important}
+  .hero .stats{gap:18px}
   .nbar{grid-template-columns:110px minmax(0,1fr) 92px 22px}
   .head h1{font-size:24px}
   .hero h2{font-size:25px}
@@ -337,6 +347,7 @@ svg.chart{width:100%;height:auto;display:block;overflow:visible}
 @media (max-width:860px){.port{grid-template-columns:1fr}.port .side{align-items:flex-start;text-align:left}.port .big{font-size:32px}}
 @media (max-width:520px){
   #portPill{display:none!important}
+  .appbar .brand span:last-child{max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .g4,.g3{grid-template-columns:minmax(0,1fr)}
   .appbar .upd{display:none}
 }
@@ -361,6 +372,7 @@ svg.chart{width:100%;height:auto;display:block;overflow:visible}
       <a href="cutting.html">Cutting tracker</a>
     </div>
   </div>
+  <button class="pill-btn hidden" id="installBtn" data-act="installApp">⬇ Install app</button>
   <a class="pill-btn hidden" id="portPill" href="#finance"></a>
   <button class="pill-btn red" data-act="quickLog">＋ Quick log</button>
 </header>
@@ -1701,6 +1713,21 @@ setInterval(()=>{
   const tx=$('#tTxt'); if(tx){ const left=t.dur*6e4-el; tx.textContent=pad(Math.floor(left/6e4))+':'+pad(Math.floor(left%6e4/1e3)); const rw=$('#tRing'); if(rw){ const c=rw.querySelectorAll('circle')[1]; if(c){ const len=+c.getAttribute('stroke-dasharray'); c.setAttribute('stroke-dashoffset',len*(1-el/(t.dur*6e4))); } } }
 },1000);
 setInterval(()=>{ if(S) updText(); },30000);
+
+/* ---------------- installable app ---------------- */
+let installEvt=null;
+const isStandalone=()=>window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost')) navigator.serviceWorker.register('hub-sw.js',{scope:'./hub'}).catch(()=>{});
+window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); installEvt=e; $('#installBtn').classList.remove('hidden'); });
+window.addEventListener('appinstalled',()=>{ installEvt=null; $('#installBtn').classList.add('hidden'); toast('Installed — find Command on your home screen'); });
+if(!isStandalone() && isIOS() && location.protocol==='https:') $('#installBtn').classList.remove('hidden');
+ACT.installApp=async()=>{
+  if(installEvt){ installEvt.prompt(); const r=await installEvt.userChoice.catch(()=>null); if(r&&r.outcome==='accepted') $('#installBtn').classList.add('hidden'); installEvt=null; return; }
+  modal('Add to your home screen', isIOS()?'In Safari:':'In your browser:', isIOS()
+    ? `<div class="full" style="font-size:14px;line-height:1.9">1. Tap the <b>Share</b> button (square with an arrow) at the bottom of Safari.<br>2. Scroll down and tap <b>Add to Home Screen</b>.<br>3. Tap <b>Add</b>. “Command” opens full-screen like an app.<div class="faint" style="font-size:12px;margin-top:8px">Must be Safari — Chrome on iPhone can’t install apps.</div></div>`
+    : `<div class="full" style="font-size:14px;line-height:1.9">Android Chrome: tap <b>⋮</b> → <b>Install app</b> (or <b>Add to Home screen</b>).<br>Desktop Chrome/Edge: click the install icon at the right of the address bar.</div>`, null, {noSave:true});
+};
 
 /* =====================================================================
    Boot
