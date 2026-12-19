@@ -1337,7 +1337,7 @@ function timerHTML(compact=false){
     <div style="flex:1;min-width:180px;display:flex;flex-direction:column;gap:8px">
       <div class="fld"><label>Module</label><select class="in" data-change="timerMod">${mods.map(m=>`<option ${m===t.mod?'selected':''}>${esc(m)}</option>`).join('')}</select></div>
       <div class="seg">${[25,50,90].map(d=>`<button class="${t.dur===d?'on':''}" data-act="timerDur" data-arg="${d}">${d}m</button>`).join('')}</div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn red" data-act="timerGo">${running?ic('pause')+' Pause':ic('play')+(el>0?' Resume':' Start')}</button>${el>0?`<button class="btn" data-act="timerStop">Finish & log</button><button class="btn" data-act="timerReset">Reset</button>`:''}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn red" data-act="timerGo">${running?ic('pause')+' Pause':ic('play')+(el>0?' Resume':' Start')}</button>${running||el>0?`<button class="btn" data-act="timerStop">Finish & log</button><button class="btn" data-act="timerReset">Reset</button>`:''}</div>
     </div></div>`;
 }
 function renderStudy(){
